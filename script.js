@@ -347,258 +347,66 @@ function singNote() {
   scene.add(m); notes.push(m);
 }
 
-/* ---------- decorated firs: dense needle crown, warm garland, baubles ---------- */
+/* ---------- snowy pines ---------- */
 const pines = [];
-const TREE_DEEP = new THREE.Color(0x0a2e1b);
-const TREE_MID = new THREE.Color(0x1a5530);
-const TREE_LIGHT = new THREE.Color(0x4f9b5c);
-const TREE_SNOW = new THREE.Color(0xa9c0d8);
-const LIGHT_COLS = [0xffd88a, 0xffc266, 0xfff1c8, 0xffb14e, 0xffe7ad].map(h => new THREE.Color(h));
-const ORN_COLS = [0xc0180c, 0xe09a12, 0xf6f1e4, 0xd43f6e, 0x8e1a16, 0x4f9ad0].map(h => new THREE.Color(h));
-
-/* its own seeded stream, so the rest of the globe keeps exactly the layout it had */
-let tseed = 412771;
-function trnd() { tseed = (tseed * 16807) % 2147483647; return (tseed - 1) / 2147483646; }
-function trange(a, b) { return a + (b - a) * trnd(); }
-
-/* soft round sprite for bulbs, sparks and the halo */
-const treeGlowTex = (() => {
-  const cv = document.createElement('canvas'); cv.width = cv.height = 64;
-  const g2 = cv.getContext('2d');
-  const gr = g2.createRadialGradient(32, 32, 0, 32, 32, 32);
-  gr.addColorStop(0, 'rgba(255,255,255,1)');
-  gr.addColorStop(0.28, 'rgba(255,240,206,0.6)');
-  gr.addColorStop(1, 'rgba(255,206,132,0)');
-  g2.fillStyle = gr; g2.fillRect(0, 0, 64, 64);
-  const tx = new THREE.CanvasTexture(cv); tx.colorSpace = THREE.SRGBColorSpace; return tx;
-})();
-
-/* warmer core for the garland bulbs */
-const bulbTex = (() => {
-  const cv = document.createElement('canvas'); cv.width = cv.height = 64;
-  const g2 = cv.getContext('2d');
-  const gr = g2.createRadialGradient(32, 32, 0, 32, 32, 32);
-  gr.addColorStop(0, 'rgba(255,226,160,1)');
-  gr.addColorStop(0.35, 'rgba(255,196,96,0.55)');
-  gr.addColorStop(1, 'rgba(255,170,60,0)');
-  g2.fillStyle = gr; g2.fillRect(0, 0, 64, 64);
-  const tx = new THREE.CanvasTexture(cv); tx.colorSpace = THREE.SRGBColorSpace; return tx;
-})();
-
-/* one tapered needle: root at y=0, tip at y=1 */
-const needleGeo = (() => {
-  const geo = new THREE.BufferGeometry();
-  geo.setAttribute('position', new THREE.Float32BufferAttribute([-0.5, 0, 0, 0.5, 0, 0, 0, 1, 0], 3));
-  geo.setAttribute('normal', new THREE.Float32BufferAttribute([0, 0, 1, 0, 0, 1, 0, 0, 1], 3));
-  geo.setAttribute('uv', new THREE.Float32BufferAttribute([0, 0, 1, 0, 0.5, 1], 2));
-  return geo;
-})();
-const baubleGeo = new THREE.SphereGeometry(1, 12, 10);
-const _m4 = new THREE.Matrix4();
-const _vT = new THREE.Vector3(), _vN = new THREE.Vector3(), _vB = new THREE.Vector3();
-const _vR = new THREE.Vector3(), _vP = new THREE.Vector3(), _vS = new THREE.Vector3();
-const _idQ = new THREE.Quaternion();
-
 function makePine(scale, x, z, tiers) {
   const g = new THREE.Group();
-  const T = Math.max(3, tiers | 0);
-  const H = 0.52 * scale;          // crown height above the snow
-  const rBase = 0.235 * scale;
-  const y0 = 0.085 * scale;        // where the lowest branches start
-  const crownH = H - y0;
-  const tierStep = crownH / T;
-  const tierH = tierStep * 1.55;   // tiers overlap, so the crown reads as one full tree
-
-  const trunk = shadowed(new THREE.Mesh(new THREE.CylinderGeometry(0.022 * scale, 0.032 * scale, 0.15 * scale, 8), std(C.trunk, { roughness: 1 })));
-  trunk.position.y = 0.07 * scale;
+  const trunk = shadowed(new THREE.Mesh(new THREE.CylinderGeometry(0.028 * scale, 0.038 * scale, 0.16 * scale, 8), std(C.trunk)));
+  trunk.position.y = 0.08 * scale;
   g.add(trunk);
-
-  const tierR = [];
-  for (let i = 0; i < T; i++) tierR.push(rBase * (1 - 0.66 * i / T) * (i === T - 1 ? 0.82 : 1));
-
-  function crownRadius(yy) {
-    let r = 0;
-    for (let i = 0; i < T; i++) {
-      const v = (yy - (y0 + i * tierStep)) / tierH;
-      if (v >= 0 && v <= 1) r = Math.max(r, tierR[i] * (1 - 0.88 * v));
-    }
-    return r;
+  const greens = [C.pineDark, C.pineMid, C.pineLight];
+  let y = 0.14 * scale;
+  for (let i = 0; i < tiers; i++) {
+    const r = (0.20 - i * 0.038) * scale;
+    const h = 0.17 * scale;
+    const cone = shadowed(new THREE.Mesh(new THREE.ConeGeometry(r, h, 12), std(greens[Math.min(i, 2)], { roughness: 0.95 })));
+    cone.position.y = y + h / 2;
+    g.add(cone);
+    const snowCone = new THREE.Mesh(new THREE.ConeGeometry(r * 0.62, h * 0.45, 12), snowMat);
+    snowCone.position.y = y + h * 0.78;
+    g.add(snowCone);
+    y += h * 0.62;
   }
-
-  /* solid dark core: gives the fir its body, fills the gaps and casts its shadow */
-  const coreH = crownH * 0.95;
-  const core = shadowed(new THREE.Mesh(new THREE.ConeGeometry(rBase * 0.55, coreH, 12), std(0x0f2c1c, { roughness: 1 })));
-  core.position.y = y0 + coreH / 2;
-  g.add(core);
-
-  /* ---- needle strokes: many short sprays, denser towards every tier's lower edge ---- */
-  const N = Math.round(6000 * scale * (0.76 + 0.07 * T));
-  const needles = new THREE.InstancedMesh(needleGeo, new THREE.MeshLambertMaterial({ side: THREE.DoubleSide }), N);
-  const col = new THREE.Color(), colB = new THREE.Color();
-  for (let i = 0; i < N; i++) {
-    const ti = Math.min(T - 1, Math.floor(trnd() * T));
-    const yb = y0 + ti * tierStep;
-    const v = Math.pow(trnd(), 1.5);            // most sprays sit low in their tier: layered skirts
-    const a = trnd() * Math.PI * 2;
-    const outer = trnd() < 0.7;
-    const f = outer ? trange(0.62, 1.0) : trange(0.18, 0.62);
-    const coneR = tierR[ti] * (1 - 0.88 * v);
-    _vP.set(Math.cos(a) * coneR * f, yb + v * tierH, Math.sin(a) * coneR * f);
-
-    const droop = 0.6 + 0.6 * (1 - v);
-    const tang = trange(-0.8, 0.8);
-    _vR.set(Math.cos(a), 0, Math.sin(a));
-    _vT.copy(_vR).multiplyScalar(0.95).addScaledVector(_vB.set(-Math.sin(a), 0, Math.cos(a)), tang).setY(-droop).normalize();
-
-    const snowy = v > 0.45 && f > 0.88 && trnd() < 0.16;
-    const long = trnd() < 0.09;                      // a few long branch sprays, many short needles
-    const len = (snowy ? 0.5 : long ? trange(0.9, 1.15) : trange(0.5, 0.95)) * 0.030 * scale * (0.8 + 0.4 * (1 - v));
-    const wid = trange(0.75, 1.2) * (long ? 0.008 : 0.010) * (snowy ? 0.65 : 1) * scale;
-
-    /* the spray runs along +Y, its face turned to the outside of the tree */
-    _vN.copy(_vR).addScaledVector(_vT, -_vR.dot(_vT));
-    if (_vN.lengthSq() < 1e-6) _vN.set(0, 1, 0);
-    _vN.normalize();
-    _vB.copy(_vT).cross(_vN).normalize();
-    _m4.makeBasis(_vB, _vT, _vN);
-    _m4.scale(_vS.set(wid, len, 1));
-    _m4.setPosition(_vP);
-    needles.setMatrixAt(i, _m4);
-
-    if (snowy) {
-      col.copy(TREE_SNOW).lerp(colB.set(0xffffff), trnd() * 0.6);
-    } else {
-      const k = Math.min(1, 0.05 + 0.42 * f + 0.55 * v);
-      col.copy(TREE_DEEP).lerp(TREE_MID, Math.min(1, k * 1.7)).lerp(TREE_LIGHT, Math.max(0, k - 0.45) * 1.4);
-      col.multiplyScalar(trange(0.88, 1.1));
-    }
-    needles.setColorAt(i, col);
+  const topSnow = new THREE.Mesh(new THREE.SphereGeometry(0.022 * scale, 8, 8), snowMat);
+  topSnow.position.y = y + 0.015;
+  g.add(topSnow);
+  /* pinecones */
+  const nCones = 2 + Math.floor(rnd() * 2);
+  for (let i = 0; i < nCones; i++) {
+    const pc = new THREE.Mesh(new THREE.SphereGeometry(0.016 * scale, 8, 6), std(C.pinecone, { roughness: 1 }));
+    pc.scale.y = 1.35;
+    const a = rand(0, Math.PI * 2);
+    rand(0.10, 0.16); // retain the seeded scene layout
+    const py = rand(0.22, 0.42) * scale;
+    const tier = Math.min(tiers - 1, Math.max(0, Math.floor((py / scale - 0.14) / (0.17 * 0.62))));
+    const baseY = (0.14 + tier * 0.17 * 0.62) * scale;
+    const tierR = (0.20 - tier * 0.038) * scale;
+    const faceA = (Math.floor(a / (Math.PI / 6)) + 0.5) * Math.PI / 6;
+    const radial = tierR * (1 - (py - baseY) / (0.17 * scale)) * Math.cos(Math.PI / 12);
+    const slope = tierR * Math.cos(Math.PI / 12) / (0.17 * scale);
+    const norm = Math.hypot(1, slope);
+    const nr = 1 / norm, ny = slope / norm;
+    const contact = 0.016 * scale * Math.sqrt(nr * nr + 1.35 * 1.35 * ny * ny) * 0.96;
+    const rr = radial + nr * contact;
+    pc.position.set(Math.sin(faceA) * rr, py + ny * contact, Math.cos(faceA) * rr);
+    g.add(pc);
   }
-  needles.instanceMatrix.needsUpdate = true;
-  if (needles.instanceColor) needles.instanceColor.needsUpdate = true;
-  needles.frustumCulled = false;
-  g.add(needles);
-
-  /* ---- warm garland wound between the branches ---- */
-  const bulbPos = [], bulbCol = [];
-  const strands = 3;
-  for (let s = 0; s < strands; s++) {
-    const phase = s * (Math.PI * 2 / strands) + trange(-0.25, 0.25);
-    const turns = trange(2.3, 2.8);
-    const steps = Math.round(13 + 15 * scale);
-    for (let k = 0; k <= steps; k++) {
-      const u = k / steps;
-      const ang = phase + u * Math.PI * 2 * turns;
-      const yy = y0 + 0.03 * scale + u * crownH * 0.88;
-      const rr = crownRadius(yy) * 1.1 + 0.008 * scale;
-      bulbPos.push(Math.cos(ang) * rr, yy, Math.sin(ang) * rr);
-      const c = LIGHT_COLS[Math.floor(trnd() * LIGHT_COLS.length)];
-      bulbCol.push(c.r, c.g, c.b);
-    }
-  }
-  const bulbGeo = new THREE.BufferGeometry();
-  bulbGeo.setAttribute('position', new THREE.Float32BufferAttribute(bulbPos, 3));
-  bulbGeo.setAttribute('color', new THREE.Float32BufferAttribute(bulbCol, 3));
-  const coreMat = new THREE.PointsMaterial({
-    size: 0.038 * scale, map: bulbTex, vertexColors: true, transparent: true, opacity: 0.95,
-    depthWrite: false, blending: THREE.AdditiveBlending, sizeAttenuation: true, fog: false,
-  });
-  const haloMat = coreMat.clone();
-  haloMat.size = 0.2 * scale; haloMat.opacity = 0.34;
-  const bulbsCore = new THREE.Points(bulbGeo, coreMat);
-  const bulbsHalo = new THREE.Points(bulbGeo, haloMat);
-  bulbsHalo.renderOrder = 6; bulbsCore.renderOrder = 7;
-  g.add(bulbsHalo, bulbsCore);
-
-  /* ---- baubles sitting on the branches ---- */
-  const nOrn = Math.round(15 + 9 * scale);
-  const ornMat = new THREE.MeshStandardMaterial({ roughness: 0.26, metalness: 0.08, emissive: 0xffc78c, emissiveIntensity: 0.0 });
-  const baubles = new THREE.InstancedMesh(baubleGeo, ornMat, nOrn);
-  for (let i = 0; i < nOrn; i++) {
-    const yy = y0 + trange(0.12, 0.82) * crownH;
-    const ang = trnd() * Math.PI * 2;
-    const rr = crownRadius(yy) * trange(1.0, 1.08);
-    const sz = trange(0.011, 0.016) * scale;
-    _vP.set(Math.cos(ang) * rr, yy - 0.01 * scale, Math.sin(ang) * rr);
-    _m4.compose(_vP, _idQ, _vS.set(sz, sz, sz));
-    baubles.setMatrixAt(i, _m4);
-    baubles.setColorAt(i, ORN_COLS[Math.floor(trnd() * ORN_COLS.length)]);
-  }
-  baubles.instanceMatrix.needsUpdate = true;
-  if (baubles.instanceColor) baubles.instanceColor.needsUpdate = true;
-  baubles.frustumCulled = false;
-  g.add(baubles);
-
-  /* ---- soft warm halo around the fir ---- */
-  const glowMat = new THREE.SpriteMaterial({
-    map: treeGlowTex, color: 0xffc07a, transparent: true, opacity: 0.07,
-    depthWrite: false, blending: THREE.AdditiveBlending, fog: false,
-  });
-  const glow = new THREE.Sprite(glowMat);
-  glow.scale.set(H * 2.1, H * 2.1, 1);
-  glow.position.y = y0 + crownH * 0.45;
-  glow.renderOrder = 3;
-  g.add(glow);
-
-  /* ---- sparks that fly off when the tree is tapped ---- */
-  const NSPARK = 26;
-  const sparkPos = new Float32Array(NSPARK * 3);
-  const sparkVel = new Float32Array(NSPARK * 3);
-  const sparkGeo = new THREE.BufferGeometry();
-  sparkGeo.setAttribute('position', new THREE.BufferAttribute(sparkPos, 3).setUsage(THREE.DynamicDrawUsage));
-  const sparkMat = new THREE.PointsMaterial({
-    size: 0.03 * scale, map: treeGlowTex, color: 0xffd79a, transparent: true, opacity: 0,
-    depthWrite: false, blending: THREE.AdditiveBlending, sizeAttenuation: true, fog: false,
-  });
-  const sparks = new THREE.Points(sparkGeo, sparkMat);
-  sparks.frustumCulled = false; sparks.visible = false; sparks.renderOrder = 8;
-  g.add(sparks);
-
   g.position.set(x, GROUND_Y - 0.04, z);
-  g.userData = {
-    shake: 0, flash: 0, sparkT: 0,
-    phase: trnd() * Math.PI * 2,
-    coreMat, haloMat, haloSize: haloMat.size, glowMat, ornMat,
-    sparkMat, sparks, sparkGeo, sparkPos, sparkVel,
-    y0, crownH, crownRadius,
-  };
+  g.userData.shake = 0;
   scene.add(g);
   pines.push(g);
   return g;
 }
-
-/* a tap lights the garland up and throws a few sparks off the branches */
-function treePoke(p) {
-  const u = p.userData;
-  u.shake = 1;
-  u.flash = 1;
-  u.sparkT = 1;
-  u.sparks.visible = true;
-  const n = u.sparkPos.length / 3;
-  for (let i = 0; i < n; i++) {
-    const yy = u.y0 + trange(0.1, 0.92) * u.crownH;
-    const ang = trnd() * Math.PI * 2;
-    const rr = u.crownRadius(yy) * trange(0.35, 1.0);
-    u.sparkPos[i * 3] = Math.cos(ang) * rr;
-    u.sparkPos[i * 3 + 1] = yy;
-    u.sparkPos[i * 3 + 2] = Math.sin(ang) * rr;
-    u.sparkVel[i * 3] = trange(-0.16, 0.16);
-    u.sparkVel[i * 3 + 1] = trange(0.04, 0.22);
-    u.sparkVel[i * 3 + 2] = trange(-0.16, 0.16);
-  }
-  u.sparkGeo.attributes.position.needsUpdate = true;
-}
-
 makePine(1.2, -0.68, -0.28, 4);
 makePine(1.0, -0.78, 0.20, 3);
 makePine(1.1, 0.72, -0.30, 4);
 makePine(0.85, 0.66, 0.26, 3);
 
-/* distant firs at the back of the globe: same style, smaller */
+/* distant pines at the back of the globe: same solid full-colour style as the near ones */
 for (let i = 0; i < 7; i++) {
   const a = Math.PI + (i - 3) * 0.38;
   const rr = 1.00;
-  makePine(trange(0.5, 0.7), Math.sin(a) * rr, Math.cos(a) * rr, 3);
+  makePine(rand(0.5, 0.7), Math.sin(a) * rr, Math.cos(a) * rr, 3);
 }
 
 /* ---------- snowfall inside the globe ---------- */
@@ -837,7 +645,7 @@ renderer.domElement.addEventListener('pointerup', (e) => {
     tapThock(nightTarget ? 260 : 620, 0.3, 0.08);
   } else {
     for (const p of pines) {
-      if (pick(p)) { treePoke(p); snowBoost = Math.min(1.6, snowBoost + 0.8); tapThock(190, 0.16, 0.07); tapThock(1180, 0.5, 0.028); break; }
+      if (pick(p)) { p.userData.shake = 1; snowBoost = Math.min(1.6, snowBoost + 0.8); tapThock(190, 0.16, 0.09); break; }
     }
   }
 });
@@ -943,35 +751,12 @@ function frame() {
   catBlinkT -= dt;
   if (catBlinkT < 0) { catBlinkT = rand(2, 5); eyeL.visible = eyeR.visible = false; setTimeout(() => { eyeL.visible = eyeR.visible = true; }, 160); }
 
-  /* fir garlands: soft breathing, a brighter flash on tap, and the sparks it throws */
+  /* pine shake */
   for (const p of pines) {
-    const u = p.userData;
-    if (u.shake > 0) {
-      u.shake = Math.max(0, u.shake - dt * 1.8);
-      p.rotation.z = Math.sin(u.shake * 22) * 0.06 * u.shake;
+    if (p.userData.shake > 0) {
+      p.userData.shake = Math.max(0, p.userData.shake - dt * 1.8);
+      p.rotation.z = Math.sin(p.userData.shake * 22) * 0.06 * p.userData.shake;
     } else p.rotation.z = 0;
-
-    u.flash = Math.max(0, u.flash - dt * 1.7);
-    const breathe = 0.9 + 0.1 * Math.sin(t * 1.5 + u.phase);
-    const lit = 0.86 + night * 0.14;
-    u.coreMat.opacity = Math.min(1, (0.82 * breathe + u.flash * 0.85) * lit);
-    u.haloMat.opacity = Math.min(1, (0.2 * breathe + u.flash * 0.7) * lit);
-    u.haloMat.size = u.haloSize * (1 + u.flash * 0.4);
-    u.glowMat.opacity = (0.055 + night * 0.11) * (1 + u.flash * 1.5);
-    u.ornMat.emissiveIntensity = 0.04 + night * 0.4;
-
-    if (u.sparkT > 0) {
-      u.sparkT = Math.max(0, u.sparkT - dt * 1.1);
-      const sp = u.sparkPos, sv = u.sparkVel;
-      for (let i = 0; i < sp.length; i += 3) {
-        sv[i + 1] -= 0.25 * dt;
-        sp[i] += sv[i] * dt; sp[i + 1] += sv[i + 1] * dt; sp[i + 2] += sv[i + 2] * dt;
-        sv[i] *= 0.98; sv[i + 2] *= 0.98;
-      }
-      u.sparkGeo.attributes.position.needsUpdate = true;
-      u.sparkMat.opacity = Math.min(1, u.sparkT * 1.6);
-      u.sparks.visible = u.sparkT > 0;
-    }
   }
 
   /* Extra snow is spread throughout the globe, never emitted by the cloud. */
